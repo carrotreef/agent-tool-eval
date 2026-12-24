@@ -1,0 +1,9 @@
+{"id":"a","trial":1,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"latency_ms":3}
+{"id":"a","trial":2,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"latency_ms":6}
+{"id":"a","trial":3,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"timeout","evidence":[]},"latency_ms":9,"execution_error":"timeout"}
+{"id":"b","trial":1,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"latency_ms":3}
+{"id":"b","trial":2,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"tool_error","evidence":[]},"latency_ms":6,"execution_error":"tool_error"}
+{"id":"b","trial":3,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"latency_ms":9}
+{"id":"c","trial":1,"proposal":null,"dispatched":null,"outcome":{"status":"no_dispatch","evidence":[]},"latency_ms":3,"execution_error":"omission"}
+{"id":"c","trial":2,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":31}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":31}},"outcome":{"status":"found","evidence":["item"]},"latency_ms":6}
+{"id":"c","trial":3,"proposal":{"kind":"call","tool":"lookup","arguments":{"cap":31}},"dispatched":{"kind":"call","tool":"lookup","arguments":{"cap":31}},"outcome":{"status":"found","evidence":["item"]},"latency_ms":9}

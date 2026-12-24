@@ -1,0 +1,3 @@
+{"id":"a","expected":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"tags":["lookup"]}
+{"id":"b","expected":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"tags":["lookup"]}
+{"id":"c","expected":{"kind":"call","tool":"lookup","arguments":{"cap":30}},"outcome":{"status":"found","evidence":["item"]},"tags":["lookup"]}
