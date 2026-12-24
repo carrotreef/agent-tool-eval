@@ -24,12 +24,54 @@ python -m agent_tool_eval examples/p2-replay/cases.jsonl examples/p2-replay/repa
 ```
 
 This command returns 1 because 3 wrong dispatches exceed the allowed maximum,
-despite strict accuracy above 90%. Exit codes: 0 = valid report and gate passed,
-1 = valid report and gate failed, 2 = invalid/incomplete input (no partial report).
-Without thresholds the command reports metrics, not a quality verdict.
+despite strict accuracy above 90%. Exit codes:
+
+- **0:** complete report, all configured gates passed **or no gate configured**.
+- **1:** complete report, at least one configured gate failed.
+- **2:** invalid/incomplete input or invalid gate configuration; no partial report.
+
+Without a threshold, the report deliberately has `gate.configured=false` and
+`gate.passed=null`, and Markdown says **NOT CONFIGURED**; it is not a quality
+verdict. With at least one explicit threshold, `configured=true` and
+`passed` is a boolean. This replaces v0.2's unconfigured `passed=true`:
+check `configured` or use the exit code for completion, not truthiness of
+`passed`. Existing trace formats, report comparison fields and configured
+gate semantics remain supported. Use `python -m agent_tool_eval --version`
+to inspect the installed version.
 
 Optional installation: `python -m pip install .`; then use the
 `agent-tool-eval` command instead of `python -m agent_tool_eval`.
+
+## Regression gates
+
+Prevent regressions against a baseline, not only low absolute correctness.
+For the P2 example, the candidate improves strict accuracy overall but loses
+one case. The first command fails the case gate:
+
+```bash
+python -m agent_tool_eval examples/p2-replay/cases.jsonl examples/p2-replay/repaired.jsonl --baseline examples/p2-replay/rules.jsonl --max-regressions 0
+```
+
+`--max-regressions N` limits **paired case losses**, i.e. the number of gold
+cases with fewer strict successes in the candidate than in the baseline.
+With repeated trials it counts each case at most once, even when several trial
+pairs regress. `--min-strict-delta X` sets a lower bound on candidate minus
+baseline strict rate (fraction in [-1,1], e.g. -0.02 permits a two percentage
+point decrease). Both options require `--baseline`.
+
+```bash
+python -m agent_tool_eval examples/p2-replay/cases.jsonl examples/p2-replay/repaired.jsonl --baseline examples/p2-replay/rules.jsonl --max-regressions 1 --min-strict-delta=-0.02 --gate-on-ci
+```
+
+The candidate's observed delta is +4.2 pp, but its paired bootstrap interval
+is about [-4.2, +12.5] pp. The CI gate fails the -2 pp margin even though the
+point estimate passes. `--gate-on-ci` **adds** a requirement that the 95%
+paired-bootstrap lower bound is at least the same `--min-strict-delta` margin.
+It requires a baseline, explicit delta, a complete paired grid, valid
+bootstrap settings and at least two case clusters; otherwise exit 2. It never
+falls back to point-only gating. All configured gates must pass. A bootstrap
+interval is an estimate under the case-cluster assumptions below, not a
+significance guarantee or evidence of deployment safety.
 
 ## Trace contract
 
@@ -53,6 +95,14 @@ a missing/malformed proposal (or retain arbitrary invalid JSON in proposal),
 and `null` for no actual dispatch. Export **observed** dispatch and outcome
 from the runtime, not a copy inferred from expectations. Gold expected refusal
 implies no dispatch. Tags are optional stable ASCII labels for slices.
+
+Validation errors identify the input role (`cases`, `candidate`, `baseline`),
+line number, syntactically valid opaque case ID, declared valid trial and a
+known field when available. A coverage error identifies a missing expected
+ID/trial or the first extra row. The diagnostic omits invalid ID text, unknown
+field names, raw values and paths; choose opaque IDs that carry no personal
+information. Malformed JSON can only be located by line number. Example:
+`baseline line 2 id=a trial=2 field=latency_ms: invalid latency_ms`.
 
 The evaluator compares canonical JSON structures, including argument types,
 array order and evidence. It measures the generic action contract; domain/tool
@@ -128,6 +178,23 @@ a dispatched call; omission requires no dispatch. Operational failures are
 counted separately and never pass strict evaluation, even if evidence happens
 to match. If this field is absent, the evaluator does not infer it from text.
 
+## Python API
+
+```python
+from agent_tool_eval import build_report, read_rows, InputError
+
+cases = read_rows("examples/p2-replay/cases.jsonl", source="cases")
+candidate = read_rows("examples/p2-replay/repaired.jsonl", source="candidate")
+baseline = read_rows("examples/p2-replay/rules.jsonl", source="baseline")
+report = build_report(cases, candidate, baseline, max_regressions=1)
+assert report["gate"]["configured"]
+assert report["gate"]["passed"] is True
+```
+
+Use `read_rows(path, trials=K)` for repeated trace rows and
+`build_report(..., trials=K)`. APIs `evaluate`, `evaluate_trials` and
+`markdown` are also exported; malformed records raise `InputError`.
+
 ## Worked example
 
 The bundled example converts 48 synthetic shopping cases and four arms from
@@ -159,7 +226,10 @@ python -m agent_tool_eval examples/p2-replay/cases.jsonl examples/p2-replay/repa
 
 - JSONL 格式可供 Python / MCP / LangGraph 等系统导出的单次决策日志使用。
 - 严格通过要求提议、真实分发和结果完全匹配；错分发单独统计。
-- 用 `--min-strict-rate` 与 `--max-wrong-dispatch` 接入 CI。
+- 用 `--min-strict-rate` 与 `--max-wrong-dispatch` 接入 CI。未设置门禁时报告 NOT CONFIGURED，JSON 的 `gate.configured=false, passed=null`（退出 0 并非质量通过）；已配置则全部通过才返回 0，失败返回 1。
+- `--max-regressions 0` 禁止任何样本退步（多次运行时按样本计，不按单次计）。`--min-strict-delta=-0.02` 允许严格通过率下降最多两个百分点，二者都需要 baseline。
+- 加 `--gate-on-ci` 后，要求配对 bootstrap 95% 区间下界也达到同一阈值，必须有完整 baseline、显式 delta 和至少两个样本；区间是估计，不是显著性保证。配置无效退出 2，不降级为单纯点估计。
+- 错误带输入类型、行号、通过格式校验的匿名样本 ID、试验编号和已知字段，不输出原始参数、非法值、完整路径。
 - 样本缺失、重复 ID 或非法记录时退出 2，不输出误导性的部分报告。
 - 不需要 API Key、GPU 或真实业务数据。示例为虚构商品请求的历史评测回放。
 - 使用 `--trials K` 声明每个样本固定运行 K 次，完整记录成功与失败；提供经验 pass@1、首轮通过率、K 次全对率，以及成对 bootstrap 区间。
